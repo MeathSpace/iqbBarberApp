@@ -13,28 +13,67 @@ const REPORT_CATEGORIES = ["All", "Queue", "Appointment"];
 const REPORTS_DATA = [
   {
     id: "r1",
-    title: "Performance dashboard appointment",
-    description: "Daily total payment received by each barber.",
+    title: "Appointment Served",
+    description: "Total appointments served by each barber.",
     category: "Appointment",
+    reportType: "appointmentServed",
   },
   {
     id: "r2",
-    title: "Working hours dashboard",
-    description: "Amount of busy time per day (service time)",
+    title: "Appointment Cancelled",
+    description: "Cancelled appointment insights per barber.",
     category: "Appointment",
+    reportType: "appointmentCancelled",
   },
   {
     id: "r3",
-    title: "Queue serve",
-    description: "General overview of queue trends and patterns, including cancellations and no-shows.",
-    category: "Queue",
+    title: "Appointment Performance",
+    description: "Overall appointment performance metrics.",
+    category: "Appointment",
+    reportType: "appointmentPerformance",
   },
   {
     id: "r4",
-    title: "Queue cancellations & no-show summary",
+    title: "Appointment Working Hours",
+    description: "Amount of busy time per day (service time).",
+    category: "Appointment",
+    reportType: "appointmentWorkingHours",
+  },
+  {
+    id: "r5",
+    title: "Queue Served",
+    description: "General overview of queue serve trends.",
+    category: "Queue",
+    reportType: "queueServed",
+  },
+  {
+    id: "r6",
+    title: "Queue Cancelled",
     description: "Insight into queue cancellations and no-shows.",
     category: "Queue",
-  }
+    reportType: "queueCancelled",
+  },
+  {
+    id: "r7",
+    title: "Queue Performance",
+    description: "Queue performance metrics across barbers.",
+    category: "Queue",
+    reportType: "queuePerformance",
+  },
+  {
+    id: "r8",
+    title: "Queue Working Hours",
+    description: "Time spent serving queue customers.",
+    category: "Queue",
+    reportType: "queueWorkingHours",
+  },
+  {
+    id: "r9",
+    title: "Online Presence",
+    description: "Track barber online/offline presence.",
+    category: "All",
+    reportType: "onlinePresence",
+  },
 ];
 
 const ReportsDashboard = () => {
@@ -58,7 +97,7 @@ const ReportsDashboard = () => {
         },
       ]}
       onPress={() => {
-        router.push("/charts")
+        router.push({ pathname: "/charts", params: { reportType: item.reportType } })
       }}
     >
       <View style={styles.cardContentRow}>

@@ -112,7 +112,14 @@ const AppointmentsDashboard = () => {
         };
       }));
     } catch (error) {
-      console.error("Failed to fetch barber appointments:", error?.response?.data || error.message);
+      const message = String(error?.response?.data?.message || "").toLowerCase();
+      const isNotFound =
+        error?.response?.status === 404 ||
+        error?.response?.status === 400 ||
+        message.includes("no appointment");
+      if (!isNotFound) {
+        console.log("Failed to fetch barber appointments:", error?.response?.data || error.message);
+      }
       setAppointments([]);
     } finally {
       setAppointmentsLoading(false);

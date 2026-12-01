@@ -1,5 +1,6 @@
 import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
+import moment from "moment";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,6 +13,7 @@ import {
 import { BarChart, LineChart } from "react-native-gifted-charts";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scale, verticalScale } from "react-native-size-matters";
+import { Toast } from "toastify-react-native";
 
 import BarberHeader from "../../../../components/Header/BarberHeader";
 import RangeCalendarModal from "../../../../components/RangeCalender";
@@ -21,20 +23,46 @@ import api from "../../../../utils/api";
 
 const TIME_FILTERS = ["Daily", "Weekly", "Monthly"];
 
+const REPORT_TYPES = [
+  { label: "Appt Performance", value: "appointmentPerformance" },
+  { label: "Appt Served", value: "appointmentServed" },
+  { label: "Appt Cancelled", value: "appointmentCancelled" },
+  { label: "Appt Hours", value: "appointmentWorkingHours" },
+  { label: "Queue Performance", value: "queuePerformance" },
+  { label: "Queue Served", value: "queueServed" },
+  { label: "Queue Cancelled", value: "queueCancelled" },
+  { label: "Queue Hours", value: "queueWorkingHours" },
+  { label: "Online Presence", value: "onlinePresence" },
+];
+
 const ANALYTICS_FEED = [
   {
     id: "a1",
     reportType: "appointmentServed",
-    title: "Appointments serve",
-    desc: "General analytics overview of customer check-ins.",
+    title: "Appointment Served",
+    desc: "Overview of your served customer appointments.",
     icon: "chart-box-outline",
   },
   {
     id: "a2",
+    reportType: "queueServed",
+    title: "Queue Served",
+    desc: "Real-time tracking of queue customers served.",
+    icon: "account-group-outline",
+  },
+  {
+    id: "a3",
     reportType: "appointmentCancelled",
-    title: "Cancellations logs",
-    desc: "Insight summary tracking real-time storefront no-shows.",
+    title: "Appointment Cancelled",
+    desc: "Insight summary tracking no-shows & cancellations.",
     icon: "alert-circle-outline",
+  },
+  {
+    id: "a4",
+    reportType: "queueCancelled",
+    title: "Queue Cancelled",
+    desc: "Queue drops and customer cancellation logs.",
+    icon: "account-cancel-outline",
   },
 ];
 
@@ -52,7 +80,7 @@ const ChartsDetailScreen = () => {
     params?.title || "Performance Dashboard",
   );
   const [headerSubTitle, setHeaderSubTitle] = useState(
-    params?.description || "Appointment breakdown summary",
+    params?.description || "Chair performance analytics summary",
   );
 
   const [activeTimeFilter, setActiveTimeFilter] = useState("Daily");
@@ -63,8 +91,20 @@ const ChartsDetailScreen = () => {
   const [endDate, setEndDate] = useState(null);
 
   const [chartRawData, setChartRawData] = useState([]);
-  const [lineRawData, setLineRawData] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Sync state if navigation params change
+  useEffect(() => {
+    if (params?.reportType) {
+      setCurrentReportType(params.reportType);
+    }
+    if (params?.title) {
+      setHeaderTitle(params.title);
+    }
+    if (params?.description) {
+      setHeaderSubTitle(params.description);
+    }
+  }, [params?.reportType, params?.title, params?.description]);
 
   const fetchReportData = useCallback(async () => {
     if (!salonId || !barberId) return;
@@ -72,46 +112,31 @@ const ChartsDetailScreen = () => {
     try {
       setLoading(true);
 
-      const basePayload = {
+      const payload = {
         salonId,
         barberId,
+        reportValue: activeTimeFilter.toLowerCase(),
         reportType: currentReportType,
-        ...(startDate && endDate
-          ? {
-              startDate: startDate.format("DD-MM-YYYY"),
-              endDate: endDate.format("DD-MM-YYYY"),
-            }
-          : {
-              reportValue: activeTimeFilter.toLowerCase(),
-            }),
       };
 
-      const [barRes, lineRes] = await Promise.allSettled([
-        api.post("/reports/getBarberChartReport", basePayload),
-        api.post("/reports/getBarberLineGraphReport", basePayload),
-      ]);
-
-      if (barRes.status === "fulfilled") {
-        const arr = Array.isArray(barRes.value?.data?.response)
-          ? barRes.value.data.response
-          : [];
-        setChartRawData(arr);
-      } else {
-        setChartRawData([]);
+      if (startDate && endDate) {
+        payload.startDate = moment(startDate).format("DD-MM-YYYY");
+        payload.endDate = moment(endDate).format("DD-MM-YYYY");
       }
 
-      if (lineRes.status === "fulfilled") {
-        const lineArr = Array.isArray(lineRes.value?.data?.response?.data)
-          ? lineRes.value.data.response.data
-          : Array.isArray(lineRes.value?.data?.response)
-            ? lineRes.value.data.response
-            : [];
-        setLineRawData(lineArr);
-      } else {
-        setLineRawData([]);
-      }
+      const { data } = await api.post("/reports/getBarberChartReport", payload);
+
+      const responseList = Array.isArray(data?.response) ? data.response : [];
+      setChartRawData(responseList);
     } catch (error) {
-      console.log("Error fetching barber chart report:", error);
+      console.log(
+        "[getBarberChartReport] error:",
+        JSON.stringify(error?.response?.data || error?.message),
+      );
+      Toast.error(
+        error?.response?.data?.message || "Failed to load barber chart report",
+      );
+      setChartRawData([]);
     } finally {
       setLoading(false);
     }
@@ -121,27 +146,21 @@ const ChartsDetailScreen = () => {
     fetchReportData();
   }, [fetchReportData]);
 
+  // Transform raw data into BarChart format
   const barData = useMemo(() => {
-    if (!chartRawData || chartRawData.length === 0) {
-      return [
-        {
-          value: 0,
-          label: "No Data",
-          frontColor: darkTheme.colors.accent,
-          topLabelComponent: () => (
-            <Text style={styles.chartTopValueText}>0</Text>
-          ),
-        },
-      ];
-    }
+    if (!chartRawData || chartRawData.length === 0) return [];
 
     return chartRawData.map((item) => {
       const val = Number(item?.yaxis ?? 0);
+      const label = String(item?.xaxis || "");
+      const shortLabel =
+        label.length > 8 ? label.substring(0, 8) + "…" : label;
       const displayVal =
         val >= 1000 ? `${(val / 1000).toFixed(1)}K` : String(val);
+
       return {
         value: val,
-        label: item?.xaxis || "",
+        label: shortLabel,
         frontColor: item?.fill || darkTheme.colors.accent,
         topLabelComponent: () => (
           <Text style={styles.chartTopValueText}>{displayVal}</Text>
@@ -150,37 +169,31 @@ const ChartsDetailScreen = () => {
     });
   }, [chartRawData]);
 
+  // Transform into LineChart format
   const lineData = useMemo(() => {
-    if (lineRawData && lineRawData.length > 0) {
-      return lineRawData.map((item) => {
-        const val = Number(item?.[barberId] ?? item?.yaxis ?? 0);
-        return {
-          value: val,
-          label: item?.xaxis || "",
-          dataPointText:
-            val >= 1000 ? `${(val / 1000).toFixed(1)}k` : String(val),
-        };
-      });
-    }
+    if (!chartRawData || chartRawData.length === 0) return [];
 
-    return barData.map((item) => ({
-      value: item.value,
-      label: item.label,
-      dataPointText:
-        item.value >= 1000
-          ? `${(item.value / 1000).toFixed(1)}k`
-          : String(item.value),
-    }));
-  }, [lineRawData, barData, barberId]);
+    return chartRawData.map((item) => {
+      const val = Number(item?.yaxis ?? 0);
+      const label = String(item?.xaxis || "");
+      const shortLabel =
+        label.length > 8 ? label.substring(0, 8) + "…" : label;
+
+      return {
+        value: val,
+        label: shortLabel,
+        dataPointText:
+          val >= 1000 ? `${(val / 1000).toFixed(1)}k` : String(val),
+      };
+    });
+  }, [chartRawData]);
 
   const maxChartValue = useMemo(() => {
-    const values = [
-      ...barData.map((d) => d.value),
-      ...lineData.map((d) => d.value),
-    ];
+    if (!chartRawData || chartRawData.length === 0) return 10;
+    const values = chartRawData.map((d) => Number(d?.yaxis ?? 0));
     const highest = Math.max(...values, 0);
     return highest > 0 ? Math.ceil(highest * 1.25) : 10;
-  }, [barData, lineData]);
+  }, [chartRawData]);
 
   const yAxisLabels = useMemo(() => {
     const step = maxChartValue / 4;
@@ -204,15 +217,24 @@ const ChartsDetailScreen = () => {
     xAxisLabelTextStyle: styles.xAxisLabelStyle,
     hideRules: false,
     hideYAxisText: true,
-    width: Math.max(scale(barData.length * 54 + 32), scale(240)),
+    width: Math.max(scale(Math.max(barData.length, 1) * 54 + 32), scale(240)),
   };
 
-  const legendItems = [
-    {
-      name: authenticatedUser?.name || "Barber",
-      color: chartRawData?.[0]?.fill || darkTheme.colors.accent,
-    },
-  ];
+  const legendItems = useMemo(() => {
+    const barberName = authenticatedUser?.name || "My Performance";
+    const primaryColor = chartRawData?.[0]?.fill || darkTheme.colors.accent;
+    return [
+      {
+        name: barberName,
+        color: primaryColor,
+      },
+    ];
+  }, [authenticatedUser?.name, chartRawData]);
+
+  const activeReportObj = REPORT_TYPES.find(
+    (r) => r.value === currentReportType,
+  );
+  const activeReportLabel = activeReportObj?.label || headerTitle;
 
   return (
     <SafeAreaView
@@ -224,10 +246,11 @@ const ChartsDetailScreen = () => {
     >
       <BarberHeader
         title={headerTitle}
-        subTitle={headerSubTitle}
+        subTitle={headerSubTitle || activeReportLabel}
         showBack={true}
       />
 
+      {/* Top Filter Bar */}
       <View style={styles.premiumMinimalistStatusBar}>
         <TouchableOpacity
           style={[
@@ -256,15 +279,34 @@ const ChartsDetailScreen = () => {
               { color: darkTheme.colors.textMain },
             ]}
           >
-            {startDate ? startDate.format("DD/MM/YY") : "Start"} —{" "}
-            {endDate ? endDate.format("DD/MM/YY") : "End"}
+            {startDate && endDate
+              ? `${moment(startDate).format("DD/MM/YY")} — ${moment(endDate).format("DD/MM/YY")}`
+              : "Date Range"}
           </Text>
-          <Ionicons
-            name="chevron-down"
-            size={scale(11)}
-            color={darkTheme.colors.textMuted}
-            style={{ marginLeft: scale(4) }}
-          />
+          {startDate && endDate ? (
+            <TouchableOpacity
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={(e) => {
+                e.stopPropagation();
+                setStartDate(null);
+                setEndDate(null);
+              }}
+              style={{ marginLeft: scale(6) }}
+            >
+              <Ionicons
+                name="close-circle"
+                size={scale(13)}
+                color={darkTheme.colors.textMuted}
+              />
+            </TouchableOpacity>
+          ) : (
+            <Ionicons
+              name="chevron-down"
+              size={scale(11)}
+              color={darkTheme.colors.textMuted}
+              style={{ marginLeft: scale(4) }}
+            />
+          )}
         </TouchableOpacity>
 
         <View style={styles.rightActionToolsSubgroup}>
@@ -311,6 +353,52 @@ const ChartsDetailScreen = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContainer}
       >
+        {/* Horizontal Report Type Switcher */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.reportTypeSelectorRow}
+        >
+          {REPORT_TYPES.map((rt) => {
+            const isActive = currentReportType === rt.value;
+            return (
+              <TouchableOpacity
+                key={rt.value}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setCurrentReportType(rt.value);
+                  setHeaderTitle(rt.label);
+                  setHeaderSubTitle(rt.label);
+                }}
+                style={[
+                  styles.reportTypePill,
+                  {
+                    backgroundColor: isActive
+                      ? "rgba(255, 149, 0, 0.12)"
+                      : darkTheme.colors.card,
+                    borderColor: isActive
+                      ? darkTheme.colors.accent
+                      : darkTheme.colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.reportTypePillText,
+                    {
+                      color: isActive
+                        ? darkTheme.colors.accent
+                        : darkTheme.colors.textMuted,
+                    },
+                  ]}
+                >
+                  {rt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
         <View
           style={[
             styles.chartContainerCard,
@@ -320,6 +408,7 @@ const ChartsDetailScreen = () => {
             },
           ]}
         >
+          {/* Time Filter Segment */}
           <View
             style={[
               styles.segmentedPillTrack,
@@ -339,7 +428,9 @@ const ChartsDetailScreen = () => {
                   }}
                   style={[
                     styles.segmentTabNode,
-                    isSelected && { backgroundColor: "rgba(255, 149, 0, 0.1)" },
+                    isSelected && {
+                      backgroundColor: "rgba(255, 149, 0, 0.1)",
+                    },
                   ]}
                   activeOpacity={0.8}
                 >
@@ -362,13 +453,22 @@ const ChartsDetailScreen = () => {
           </View>
 
           {loading ? (
-            <View
-              style={[
-                styles.chartMasterLayoutFrame,
-                { justifyContent: "center", alignItems: "center" },
-              ]}
-            >
-              <ActivityIndicator color={darkTheme.colors.accent} />
+            <View style={styles.stateLayoutFrame}>
+              <ActivityIndicator color={darkTheme.colors.accent} size="large" />
+              <Text style={[styles.stateText, { color: darkTheme.colors.textMuted }]}>
+                Loading barber report…
+              </Text>
+            </View>
+          ) : barData.length === 0 ? (
+            <View style={styles.stateLayoutFrame}>
+              <MaterialCommunityIcons
+                name="chart-box-outline"
+                size={scale(32)}
+                color={darkTheme.colors.textMuted}
+              />
+              <Text style={[styles.stateText, { color: darkTheme.colors.textMuted }]}>
+                No data available for this report
+              </Text>
             </View>
           ) : (
             <View style={styles.chartMasterLayoutFrame}>
@@ -409,40 +509,43 @@ const ChartsDetailScreen = () => {
             </View>
           )}
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.legendsHorizontalScrollTrack}
-          >
-            {legendItems.map((legend, index) => (
-              <View
-                key={index}
-                style={[
-                  styles.legendPillItemNode,
-                  {
-                    backgroundColor: "rgba(255,255,255,0.03)",
-                    borderColor: darkTheme.colors.border,
-                  },
-                ]}
-              >
+          {/* Legends */}
+          {legendItems.length > 0 && barData.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.legendsHorizontalScrollTrack}
+            >
+              {legendItems.map((legend, index) => (
                 <View
+                  key={index}
                   style={[
-                    styles.legendStatusColorDot,
-                    { backgroundColor: legend.color },
-                  ]}
-                />
-                <Text
-                  style={[
-                    darkTheme.typography.bodyMuted,
-                    styles.legendLabelNodeText,
-                    { color: darkTheme.colors.textMain },
+                    styles.legendPillItemNode,
+                    {
+                      backgroundColor: "rgba(255,255,255,0.03)",
+                      borderColor: darkTheme.colors.border,
+                    },
                   ]}
                 >
-                  {legend.name}
-                </Text>
-              </View>
-            ))}
-          </ScrollView>
+                  <View
+                    style={[
+                      styles.legendStatusColorDot,
+                      { backgroundColor: legend.color },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      darkTheme.typography.bodyMuted,
+                      styles.legendLabelNodeText,
+                      { color: darkTheme.colors.textMain },
+                    ]}
+                  >
+                    {legend.name}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
+          )}
         </View>
 
         <Text
@@ -553,7 +656,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: scale(16),
     marginTop: verticalScale(8),
-    marginBottom: verticalScale(14),
+    marginBottom: verticalScale(10),
     width: "100%",
   },
   dateTextPillBadge: {
@@ -585,6 +688,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: scale(16),
     paddingBottom: verticalScale(32),
   },
+  reportTypeSelectorRow: {
+    flexDirection: "row",
+    gap: scale(8),
+    paddingBottom: verticalScale(12),
+  },
+  reportTypePill: {
+    paddingHorizontal: scale(12),
+    height: scale(28),
+    borderRadius: scale(14),
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  reportTypePillText: {
+    fontSize: scale(10),
+    fontWeight: "600",
+  },
   chartContainerCard: {
     borderWidth: 1,
     borderRadius: scale(12),
@@ -606,6 +726,17 @@ const styles = StyleSheet.create({
   },
   segmentNodeText: {
     fontSize: scale(11),
+  },
+  stateLayoutFrame: {
+    height: verticalScale(195),
+    justifyContent: "center",
+    alignItems: "center",
+    gap: verticalScale(10),
+  },
+  stateText: {
+    fontSize: scale(11),
+    fontWeight: "500",
+    textAlign: "center",
   },
   chartMasterLayoutFrame: {
     width: "100%",
@@ -635,7 +766,7 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     width: scale(36),
     textAlign: "center",
-    marginBottom: verticalScale(6),
+    marginBottom: verticalScale(50),
   },
   xAxisLabelStyle: {
     color: "rgba(255,255,255,0.4)",
@@ -680,12 +811,13 @@ const styles = StyleSheet.create({
   },
   asymmetricBalancedGridRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     width: "100%",
     gap: scale(12),
   },
   gridBalancedMetricBox: {
-    width: "48.2%",
+    width: "48%",
     borderWidth: 1,
     borderRadius: scale(14),
     padding: scale(14),

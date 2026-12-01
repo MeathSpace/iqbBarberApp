@@ -407,67 +407,79 @@ const QueueHistory = () => {
   }, [salonId]);
 
   // 2. Fetch Queue History Data
-  const fetchData = async (pageNum = 1, isRefresh = false) => {
-    // Single date guard
-    if ((startDate && !endDate) || (!startDate && endDate)) {
-      return;
-    }
+  const fetchData = useCallback(
+    async (pageNum = 1, isRefresh = false) => {
+      if (!salonId) return;
 
-    // Date range validation (Max 30 days)
-    if (startDate && endDate) {
-      const durationDays = endDate.diff(startDate, "days") + 1;
-      if (durationDays > 30) {
-        setStartDate(null);
-        setEndDate(null);
-        alert("Date range cannot exceed 30 days");
+      // Single date guard
+      if ((startDate && !endDate) || (!startDate && endDate)) {
         return;
       }
-    }
 
-    if (!isRefresh && pageNum === 1) setLoading(true);
+      // Date range validation (Max 30 days)
+      if (startDate && endDate) {
+        const durationDays = endDate.diff(startDate, "days") + 1;
+        if (durationDays > 30) {
+          setStartDate(null);
+          setEndDate(null);
+          alert("Date range cannot exceed 30 days");
+          return;
+        }
+      }
 
-    try {
-      const fromDate = startDate ? startDate.format("YYYY-MM-DD") : "";
-      const toDate = endDate ? endDate.format("YYYY-MM-DD") : "";
+      if (!isRefresh && pageNum === 1) setLoading(true);
 
-      const { data } = await api.post(
-        "/queueHistory/getQueueHistoryBySalonId",
-        {
-          salonId,
-          barberId: selectedFilterBarber?.barberId || "",
-          from: fromDate,
-          to: toDate,
-          page: pageNum,
-          limit: rowsPerPage,
-          search: searchQuery,
-        },
-      );
+      try {
+        const fromDate = startDate ? startDate.format("YYYY-MM-DD") : "";
+        const toDate = endDate ? endDate.format("YYYY-MM-DD") : "";
 
-      const newItems = data?.response || [];
+        const { data } = await api.post(
+          "/queueHistory/getQueueHistoryBySalonId",
+          {
+            salonId,
+            barberId: selectedFilterBarber?.barberId || "",
+            from: fromDate,
+            to: toDate,
+            page: pageNum,
+            limit: rowsPerPage,
+            search: searchQuery,
+          },
+        );
 
-      setHistory((prev) => (pageNum === 1 ? newItems : [...prev, ...newItems]));
-      setHasMore(newItems.length > 0);
-    } catch (error) {
-      console.error("Error fetching queue history:", error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setIsScreenLoading(false);
-    }
-  };
+        const newItems = Array.isArray(data?.response) ? data.response : [];
+
+        setHistory((prev) => {
+          if (pageNum === 1) return newItems;
+          const existingIds = new Set(prev.map((item) => item?._id).filter(Boolean));
+          const uniqueNext = newItems.filter(
+            (item) => !item?._id || !existingIds.has(item._id),
+          );
+          return [...prev, ...uniqueNext];
+        });
+        setHasMore(newItems.length >= rowsPerPage);
+      } catch (error) {
+        console.error("Error fetching queue history:", error);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+        setIsScreenLoading(false);
+      }
+    },
+    [salonId, startDate, endDate, searchQuery, selectedFilterBarber],
+  );
 
   // Re-fetch on filter change
   useEffect(() => {
     setPage(1);
     fetchData(1);
-  }, [startDate, endDate, searchQuery, selectedFilterBarber]);
+  }, [fetchData]);
 
   // Handle pull-to-refresh
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     setPage(1);
     fetchData(1, true);
-  }, [startDate, endDate, searchQuery, selectedFilterBarber]);
+  }, [fetchData]);
 
   // Handle Infinite Scroll Load More
   const handleLoadMore = () => {
@@ -817,7 +829,9 @@ const QueueHistory = () => {
       {/* Main Queue History List */}
       <FlatList
         data={history}
-        keyExtractor={(item) => item?._id || Math.random().toString()}
+        keyExtractor={(item, index) =>
+          item?._id ? `${item._id}-${index}` : `history-${index}`
+        }
         renderItem={renderHistoryItem}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
@@ -922,8 +936,10 @@ const QueueHistory = () => {
               >
                 <FlatList
                   data={filterBarberList}
-                  keyExtractor={(item) =>
-                    item?.barberId || Math.random().toString()
+                  keyExtractor={(item, index) =>
+                    item?.barberId != null
+                      ? `${item.barberId}-${index}`
+                      : `barber-${index}`
                   }
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={styles.sheetScrollContainer}

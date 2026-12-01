@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { BarChart } from "react-native-gifted-charts";
+import { BarChart, LineChart } from "react-native-gifted-charts";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scale, verticalScale } from "react-native-size-matters";
 
@@ -92,6 +92,7 @@ const Dashboard = () => {
   const [salonInfo, setSalonInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [chartType, setChartType] = useState("bar");
 
   const fetchDashboardData = useCallback(
     async (isRefresh = false) => {
@@ -218,6 +219,24 @@ const Dashboard = () => {
       topLabelComponent: () => (
         <Text style={styles.chartTopLabel}>{cancelledApptCount}</Text>
       ),
+    },
+  ];
+
+  const appointmentLineData = [
+    {
+      value: totalApptCount,
+      label: "Total",
+      dataPointText: String(totalApptCount),
+    },
+    {
+      value: servedApptCount,
+      label: "Served",
+      dataPointText: String(servedApptCount),
+    },
+    {
+      value: cancelledApptCount,
+      label: "Canceled",
+      dataPointText: String(cancelledApptCount),
     },
   ];
 
@@ -501,44 +520,105 @@ const Dashboard = () => {
           ]}
         >
           <View style={styles.chartHeaderBlock}>
-            <Text
-              style={[
-                darkTheme.typography.cardTitle,
-                styles.sectionTitleLabel,
-                { color: darkTheme.colors.textMain },
-              ]}
-            >
-              Appointments Overview
-            </Text>
-            <Text
-              style={[
-                darkTheme.typography.bodyMuted,
-                styles.chartSubtitleLabel,
-              ]}
-            >
-              Dynamic active logs •{" "}
-              {appointmentMetrics?.dateFormat || "Last 7 days"}
-            </Text>
+            <View style={styles.chartHeaderRow}>
+              <View>
+                <Text
+                  style={[
+                    darkTheme.typography.cardTitle,
+                    styles.sectionTitleLabel,
+                    { color: darkTheme.colors.textMain },
+                  ]}
+                >
+                  Appointments Overview
+                </Text>
+                <Text
+                  style={[
+                    darkTheme.typography.bodyMuted,
+                    styles.chartSubtitleLabel,
+                  ]}
+                >
+                  Dynamic active logs •{" "}
+                  {appointmentMetrics?.dateFormat || "Last 7 days"}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.chartToggleBtn,
+                  chartType === "line" && {
+                    backgroundColor: "rgba(255, 149, 0, 0.12)",
+                    borderColor: darkTheme.colors.accent,
+                  },
+                ]}
+                activeOpacity={0.7}
+                onPress={() =>
+                  setChartType((prev) => (prev === "bar" ? "line" : "bar"))
+                }
+              >
+                <MaterialCommunityIcons
+                  name={chartType === "bar" ? "chart-line" : "chart-bar"}
+                  size={scale(15)}
+                  color={
+                    chartType === "line"
+                      ? darkTheme.colors.accent
+                      : darkTheme.colors.textMain
+                  }
+                />
+              </TouchableOpacity>
+            </View>
           </View>
 
           <View style={styles.chartWrapperAlignmentFrame}>
-            <BarChart
-              data={appointmentChartData}
-              barWidth={scale(38)}
-              spacing={scale(32)}
-              roundedTop
-              noOfSections={3}
-              maxValue={chartMaxValue}
-              isAnimated
-              yAxisThickness={0}
-              xAxisThickness={1}
-              xAxisColor="rgba(255,255,255,0.08)"
-              yAxisTextStyle={styles.chartAxisLabelTextStyle}
-              xAxisLabelTextStyle={styles.chartAxisLabelTextStyle}
-              rulesType="solid"
-              rulesColor="rgba(255,255,255,0.03)"
-              height={verticalScale(110)}
-            />
+            {chartType === "bar" ? (
+              <BarChart
+                key={`bar-${totalApptCount}-${servedApptCount}-${cancelledApptCount}`}
+                data={appointmentChartData}
+                barWidth={scale(38)}
+                spacing={scale(32)}
+                roundedTop
+                noOfSections={3}
+                maxValue={chartMaxValue}
+                isAnimated={false}
+                yAxisThickness={0}
+                xAxisThickness={1}
+                xAxisColor="rgba(255,255,255,0.12)"
+                yAxisTextStyle={styles.chartAxisLabelTextStyle}
+                xAxisLabelTextStyle={styles.chartAxisLabelTextStyle}
+                rulesType="dashed"
+                rulesColor="rgba(255,255,255,0.08)"
+                height={verticalScale(110)}
+              />
+            ) : (
+              <LineChart
+                key={`line-${totalApptCount}-${servedApptCount}-${cancelledApptCount}`}
+                data={appointmentLineData}
+                color={darkTheme.colors.accent}
+                thickness={3}
+                curved
+                isAnimated={false}
+                dataPointsColor="#FFFFFF"
+                dataPointsRadius={5}
+                textFontSize={scale(9.5)}
+                textColor="#FFFFFF"
+                startFillColor="rgba(255, 149, 0, 0.22)"
+                endFillColor="rgba(255, 149, 0, 0.01)"
+                startOpacity={0.9}
+                endOpacity={0.2}
+                areaChart
+                noOfSections={3}
+                maxValue={chartMaxValue}
+                spacing={scale(70)}
+                initialSpacing={scale(30)}
+                yAxisThickness={0}
+                xAxisThickness={1}
+                xAxisColor="rgba(255,255,255,0.12)"
+                yAxisTextStyle={styles.chartAxisLabelTextStyle}
+                xAxisLabelTextStyle={styles.chartAxisLabelTextStyle}
+                rulesType="dashed"
+                rulesColor="rgba(255,255,255,0.08)"
+                height={verticalScale(110)}
+              />
+            )}
           </View>
         </View>
 
@@ -764,6 +844,21 @@ const styles = StyleSheet.create({
   },
   chartHeaderBlock: {
     marginBottom: verticalScale(18),
+  },
+  chartHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  chartToggleBtn: {
+    width: scale(30),
+    height: scale(30),
+    borderRadius: scale(8),
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(255,255,255,0.03)",
+    justifyContent: "center",
+    alignItems: "center",
   },
   chartSubtitleLabel: {
     fontSize: scale(11),

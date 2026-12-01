@@ -22,6 +22,15 @@ import { useAdminAuth } from "../../../../../context/admin/AuthContext";
 import { useAdminGlobal } from "../../../../../context/admin/GlobalContext";
 import api from "../../../../../utils/api";
 
+const isAppointmentsNotFoundError = (error) => {
+  const message = String(error?.response?.data?.message || "").toLowerCase();
+  return (
+    error?.response?.status === 404 ||
+    error?.response?.status === 400 ||
+    message.includes("no appointment")
+  );
+};
+
 const AppointmentsDashboard = () => {
   const { currentSalon } = useAdminGlobal();
   const { authenticatedUser } = useAdminAuth();
@@ -113,10 +122,19 @@ const AppointmentsDashboard = () => {
           );
           setAppointmentData({
             loading: false,
-            data: data?.response || [],
+            data: Array.isArray(data?.response) ? data.response : [],
           });
         } catch (error) {
-          console.error("Failed to fetch appointments:", error);
+          if (!isAppointmentsNotFoundError(error)) {
+            console.log(
+              "Appointments error:",
+              error?.response?.data || error.message,
+            );
+          }
+          setAppointmentData({
+            loading: false,
+            data: [],
+          });
         } finally {
           setAppointmentData((prev) => ({ ...prev, loading: false }));
         }
@@ -139,15 +157,23 @@ const AppointmentsDashboard = () => {
           );
           setAllAppointments({
             loading: false,
-            data: data?.response || [],
+            data: Array.isArray(data?.response) ? data.response : [],
           });
         } catch (error) {
-          console.error("Failed to fetch all appointments:", error);
+          if (!isAppointmentsNotFoundError(error)) {
+            console.log(
+              "All appointments error:",
+              error?.response?.data || error.message,
+            );
+          }
+          setAllAppointments({
+            loading: false,
+            data: [],
+          });
         } finally {
           setAllAppointments((prev) => ({ ...prev, loading: false }));
         }
       };
-
 
       if (authenticatedUser?.salonId) {
         fetchAppointments();
@@ -192,7 +218,7 @@ const AppointmentsDashboard = () => {
       const phoneNumber = `tel:+${countryCode}${mobileNumber}`;
       try {
         await Linking.openURL(phoneNumber);
-      } catch (error) {
+      } catch (_error) {
         Alert.alert(
           "Call Failed",
           "Phone calls are not supported on this device ecosystem (e.g. running on an emulator)."
