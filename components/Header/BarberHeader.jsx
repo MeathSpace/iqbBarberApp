@@ -21,6 +21,7 @@ import { Toast } from "toastify-react-native";
 import { darkTheme } from "../../constants/appTheme";
 import { useBarberAuth } from "../../context/barber/AuthContext";
 import api from "../../utils/api";
+import NavigationMenuItems from "./NavigationMenuItems";
 
 const { width, height } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.72;
@@ -269,7 +270,7 @@ const BarberHeader = ({ title, subTitle, showBack = false }) => {
       }
       Toast.success(
         data?.message ||
-          (nextClockedIn ? "You are clocked in" : "You are clocked out"),
+        (nextClockedIn ? "You are clocked in" : "You are clocked out"),
       );
       fetchLoggedInBarber();
     } catch (error) {
@@ -319,8 +320,16 @@ const BarberHeader = ({ title, subTitle, showBack = false }) => {
 
   const isInTabsLayout = segments.includes("(barbertabs)");
 
+  const isApproved = Boolean(authenticatedUser?.isApproved);
+
   const visibleMenuItems = MENU_ITEMS.filter((item) => {
     if (item.key === "dashboard" && isInTabsLayout) {
+      return false;
+    }
+    if (
+      !isApproved &&
+      ["edit-services", "reports", "queue", "appointment", "barber-off-day"].includes(item.key)
+    ) {
       return false;
     }
     return true;
@@ -369,23 +378,19 @@ const BarberHeader = ({ title, subTitle, showBack = false }) => {
     userLogut();
   };
 
-  const handleNavigation = (route) => {
-    closeMenu();
-    router.push(route);
+  const handleNavigation = (route, isAlreadyActive = false) => {
+    if (isAlreadyActive) {
+      closeMenu();
+      return;
+    }
+    closeMenu(() => router.push(route));
   };
 
-  const toggleSection = (key) => {
+  const toggleSection = (key, defaultOpen = false) => {
     setExpandedSections((prev) => ({
       ...prev,
-      [key]: !prev[key],
+      [key]: !(prev[key] ?? defaultOpen),
     }));
-  };
-
-  const renderIcon = (family, name, size, color) => {
-    if (family === "Feather") {
-      return <Feather name={name} size={size} color={color} />;
-    }
-    return <Ionicons name={name} size={size} color={color} />;
   };
 
   return (
@@ -523,188 +528,16 @@ const BarberHeader = ({ title, subTitle, showBack = false }) => {
               contentContainerStyle={styles.menuItemsListScrollTrack}
             >
               {/* Navigation Menu Link Loops */}
-              {visibleMenuItems.map((item) => {
-                const isExpanded = !!expandedSections[item.key];
-
-                if (item.isActionTrigger) {
-                  return (
-                    <TouchableOpacity
-                      key={item.key}
-                      style={[
-                        styles.menuRowItem,
-                        {
-                          backgroundColor: "rgba(255, 149, 0, 0.02)",
-                          borderColor: "rgba(255, 149, 0, 0.06)",
-                          borderWidth: 1,
-                        },
-                      ]}
-                      activeOpacity={0.7}
-                      onPress={() => closeMenu(() => openSalonModal())}
-                    >
-                      <View style={styles.accordionLeft}>
-                        <View
-                          style={[
-                            styles.iconBoxFrame,
-                            { backgroundColor: "rgba(255, 149, 0, 0.08)" },
-                          ]}
-                        >
-                          {renderIcon(
-                            item.iconFamily,
-                            item.iconName,
-                            scale(13),
-                            darkTheme.colors.accent,
-                          )}
-                        </View>
-                        <Text
-                          style={[
-                            darkTheme.typography.bodyMain,
-                            styles.menuItemText,
-                            {
-                              color: darkTheme.colors.accent,
-                              fontWeight: "700",
-                            },
-                          ]}
-                        >
-                          {item.label}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                }
-
-                if (item.isAccordion) {
-                  return (
-                    <View
-                      key={item.key}
-                      style={styles.accordionContainerWrapper}
-                    >
-                      <TouchableOpacity
-                        style={[
-                          styles.menuRowItem,
-                          styles.accordionHeader,
-                          isExpanded && {
-                            backgroundColor: "rgba(255, 149, 0, 0.04)",
-                            borderColor: "rgba(255, 149, 0, 0.15)",
-                          },
-                        ]}
-                        activeOpacity={0.7}
-                        onPress={() => toggleSection(item.key)}
-                      >
-                        <View style={styles.accordionLeft}>
-                          <View
-                            style={[
-                              styles.iconBoxFrame,
-                              isExpanded && {
-                                backgroundColor: "rgba(255, 149, 0, 0.1)",
-                              },
-                            ]}
-                          >
-                            {renderIcon(
-                              item.iconFamily,
-                              item.iconName,
-                              scale(13),
-                              isExpanded
-                                ? darkTheme.colors.accent
-                                : darkTheme.colors.textMuted,
-                            )}
-                          </View>
-                          <Text
-                            style={[
-                              darkTheme.typography.bodyMain,
-                              styles.menuItemText,
-                              {
-                                color: isExpanded
-                                  ? darkTheme.colors.accent
-                                  : darkTheme.colors.textMain,
-                              },
-                            ]}
-                          >
-                            {item.label}
-                          </Text>
-                        </View>
-                        {isExpanded ? (
-                          <Ionicons
-                            name="chevron-down"
-                            size={scale(13)}
-                            color={darkTheme.colors.accent}
-                          />
-                        ) : (
-                          <Ionicons
-                            name="chevron-forward"
-                            size={scale(13)}
-                            color={darkTheme.colors.textMuted}
-                          />
-                        )}
-                      </TouchableOpacity>
-
-                      {isExpanded && item.children && (
-                        <View
-                          style={[
-                            styles.submenuContainer,
-                            { borderLeftColor: "rgba(255, 149, 0, 0.2)" },
-                          ]}
-                        >
-                          {item.children.map((subItem) => (
-                            <TouchableOpacity
-                              key={subItem.key}
-                              style={styles.submenuRowItem}
-                              activeOpacity={0.7}
-                              onPress={() => handleNavigation(subItem.route)}
-                            >
-                              <View style={{ marginRight: scale(10) }}>
-                                {renderIcon(
-                                  subItem.iconFamily,
-                                  subItem.iconName,
-                                  scale(12),
-                                  darkTheme.colors.textMuted,
-                                )}
-                              </View>
-                              <Text
-                                style={[
-                                  darkTheme.typography.bodyMain,
-                                  styles.submenuItemText,
-                                  { color: darkTheme.colors.textMuted },
-                                ]}
-                              >
-                                {subItem.label}
-                              </Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                  );
-                }
-
-                return (
-                  <TouchableOpacity
-                    key={item.key}
-                    style={styles.menuRowItem}
-                    activeOpacity={0.7}
-                    onPress={() => handleNavigation(item.route)}
-                  >
-                    <View style={styles.accordionLeft}>
-                      <View style={styles.iconBoxFrame}>
-                        {renderIcon(
-                          item.iconFamily,
-                          item.iconName,
-                          scale(13),
-                          darkTheme.colors.textMuted,
-                        )}
-                      </View>
-                      <Text
-                        style={[
-                          darkTheme.typography.bodyMain,
-                          styles.menuItemText,
-                          { color: darkTheme.colors.textMain },
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+              <NavigationMenuItems
+                items={visibleMenuItems}
+                segments={segments}
+                expandedSections={expandedSections}
+                isActionTriggerActive={salonModalVisible}
+                onToggleSection={toggleSection}
+                onNavigate={handleNavigation}
+                onActionTriggerPress={() => closeMenu(() => openSalonModal())}
+                styles={styles}
+              />
 
               {/* PREMIUM DEDICATED TOGGLE MODULE CARD - MOVED BELOW MENU */}
               <View style={styles.statusControlCardContainer}>

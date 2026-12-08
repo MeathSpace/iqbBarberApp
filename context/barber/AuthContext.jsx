@@ -4,9 +4,9 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import api from "../../utils/api";
 
-const AuthContext = createContext();
+const AuthContext = createContext({});
 
-export const useBarberAuth = () => useContext(AuthContext);
+export const useBarberAuth = () => useContext(AuthContext) || {};
 
 export const AuthProvider = ({ children }) => {
   const router = useRouter();

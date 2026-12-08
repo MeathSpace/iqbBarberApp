@@ -12,12 +12,14 @@ import {
   useColorScheme,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import PhoneInput from "@linhnguyen96114/react-native-phone-input";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { scale, verticalScale } from "react-native-size-matters";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Toast } from "toastify-react-native";
 
 import { CalendarIcon, LeftArrowIcon } from "../../../constants/icons";
 import i18n from "../../src/localization/i18n";
@@ -36,6 +38,18 @@ const AccountDetails = () => {
   const [value, setValue] = useState("");
 
   const handleAccountDetail = () => {
+    if (!name.trim()) {
+      Toast.error("Please enter your name");
+      return;
+    }
+    if (!value.trim() || value.trim().length < 7) {
+      Toast.error("Please enter a valid mobile number");
+      return;
+    }
+    if (!gender) {
+      Toast.error("Please select your gender");
+      return;
+    }
     router.push("/signupotp");
   };
 
@@ -85,6 +99,7 @@ const AccountDetails = () => {
           </View>
           
           <TouchableOpacity
+            onPress={() => router.push("/signupotp")}
             style={[
               styles.skipBtn,
               { 
@@ -143,8 +158,14 @@ const AccountDetails = () => {
               defaultValue={value}
               defaultCode="GB"
               onChangeText={setValue}
-              disableArrowIcon
               withDarkTheme={true}
+              renderDropdownImage={
+                <Ionicons
+                  name="chevron-down"
+                  size={scale(13)}
+                  color={darkTheme.colors.textMain}
+                />
+              }
               containerStyle={[
                 styles.phoneContainer,
                 {
@@ -191,7 +212,12 @@ const AccountDetails = () => {
                       },
                     ]}
                   >
-                    <Text style={{ fontSize: scale(16) }}>
+                    <Text
+                      style={{
+                        fontSize: scale(16),
+                        color: item === "Other" ? "#FFFFFF" : undefined,
+                      }}
+                    >
                       {item === "Male" ? "👨" : item === "Female" ? "👩" : "⚧"}
                     </Text>
                     <Text style={isSelected ? [darkTheme.typography.bodyMain, { color: darkTheme.colors.accent, fontWeight: "600" }] : [darkTheme.typography.bodyMuted]}>

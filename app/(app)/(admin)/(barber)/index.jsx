@@ -384,9 +384,8 @@ const BarberListScreen = () => {
           style: "destructive",
           onPress: async () => {
             try {
-              await api.post("/admin/barber/delete", {
+              await api.post("/admin/deleteBarberByEmail", {
                 email: barber.email,
-                salonId: barber.salonId,
               });
 
               setBarberList((prev) => prev.filter((b) => b._id !== barber._id));
@@ -394,7 +393,10 @@ const BarberListScreen = () => {
                 prev.filter((id) => id !== barber._id),
               );
             } catch (error) {
-              Alert.alert("Error", "Failed to delete barber.");
+              Alert.alert(
+                "Error",
+                error?.response?.data?.message || "Failed to delete barber.",
+              );
             }
           },
         },
@@ -413,7 +415,7 @@ const BarberListScreen = () => {
   const navigateToQueueHistory = (barber) => {
     setSelectedBarber(null);
     router.push({
-      pathname: "/admin-quehistory",
+      pathname: "/(admintabs)/(queue)/queueHistory",
       params: { barberId: barber.barberId, name: barber.name },
     });
   };
@@ -421,7 +423,7 @@ const BarberListScreen = () => {
   const navigateToAppointmentHistory = (barber) => {
     setSelectedBarber(null);
     router.push({
-      pathname: "/admin-appointmenthistory",
+      pathname: "/(admintabs)/(appointment)/appointmentHistory",
       params: { barberId: barber.barberId, name: barber.name },
     });
   };

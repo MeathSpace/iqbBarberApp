@@ -1,4 +1,7 @@
-import React, { useState } from "react";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -10,16 +13,14 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { scale, verticalScale } from "react-native-size-matters";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { scale, verticalScale } from "react-native-size-matters";
 import { Toast } from "toastify-react-native";
 
-import { EyeIcon, EyeOffIcon, LeftArrowIcon } from "../../../constants/icons";
-import i18n from "../../src/localization/i18n";
 import { darkTheme } from "../../../constants/appTheme";
+import { EyeIcon, EyeOffIcon, LeftArrowIcon } from "../../../constants/icons";
 import api from "../../../utils/api";
+import i18n from "../../src/localization/i18n";
 
 const SignUp = () => {
   const baseContent = i18n.t("auth.barberauth.signup");
@@ -38,13 +39,29 @@ const SignUp = () => {
 
     try {
       setLoading(true);
-      const { data } = await api.post("/barber/register", {
+      const payload = {
         email: email.trim(),
         password,
-      });
+      };
+      const { data } = await api.post("/barber/register", payload);
+      const registeredEmail = data?.newUser?.email || email.trim();
+      let accessToken = data?.accessToken || data?.token || data?.newUser?.accessToken;
+      if (!accessToken) {
+        try {
+          const loginResponse = await api.post("/barber/login", payload);
+          accessToken =
+            loginResponse?.data?.accessToken ||
+            loginResponse?.data?.token;
+        } catch (_loginError) { }
+      }
+      if (accessToken) {
+        await SecureStore.setItemAsync("barberRefreshToken", String(accessToken));
+      }
+      await SecureStore.setItemAsync("barberEmail", registeredEmail);
+
       Toast.success(data?.message || "Barber registered successfully");
       router.push({
-        pathname: "/accountDetails",
+        pathname: "/(barberauth)/accountDetails",
         params: { email: data?.newUser?.email || email.trim() },
       });
     } catch (error) {
@@ -67,9 +84,17 @@ const SignUp = () => {
       const { data } = await api.post("/barber/googleBarberSignUp", {
         email: email.trim(),
       });
+
+      const registeredEmail = data?.newUser?.email || email.trim();
+      const accessToken = data?.accessToken || data?.token || data?.newUser?.accessToken;
+      if (accessToken) {
+        await SecureStore.setItemAsync("barberRefreshToken", String(accessToken));
+      }
+      await SecureStore.setItemAsync("barberEmail", registeredEmail);
+
       Toast.success(data?.message || "Google sign up successful");
       router.push({
-        pathname: "/accountDetails",
+        pathname: "/(barberauth)/accountDetails",
         params: { email: data?.newUser?.email || email.trim() },
       });
     } catch (error) {
@@ -84,7 +109,7 @@ const SignUp = () => {
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <SafeAreaView style={[styles.container, { backgroundColor: darkTheme.colors.background }]}>
-        
+
         {/* Back navigation header anchor */}
         <View style={styles.backRow}>
           <TouchableOpacity
@@ -163,7 +188,7 @@ const SignUp = () => {
                 placeholderTextColor={darkTheme.colors.textMuted}
                 autoCapitalize="none"
               />
-              <TouchableOpacity 
+              <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
                 style={styles.eyeIconWrapper}
               >
@@ -184,7 +209,7 @@ const SignUp = () => {
           >
             <LinearGradient
               colors={[
-                darkTheme.colors.accent, 
+                darkTheme.colors.accent,
                 darkTheme.colors.accent
               ]}
               style={[

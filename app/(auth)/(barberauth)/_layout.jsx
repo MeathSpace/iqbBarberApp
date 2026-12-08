@@ -6,8 +6,8 @@ const BarberAuthLayout = () => {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="signin" />
       <Stack.Screen name="signup" />
-      <Stack.Screen name="signupotp" />
       <Stack.Screen name="accountDetails" />
+      <Stack.Screen name="chooseSalon" />
       <Stack.Screen name="forgotPassword" />
       <Stack.Screen name="resetPassword" />
     </Stack>

@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
 import * as SecureStore from "expo-secure-store";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -101,7 +101,6 @@ const SignIn = () => {
       }
       router.push("/(barber)/(barbertabs)/(home)");
     } catch (error) {
-      console.log(error);
       Toast.error(error?.response?.data?.message || "Failed to sign in");
     } finally {
       setSigninLoader(false);

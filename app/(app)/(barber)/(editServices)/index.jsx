@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -27,144 +27,144 @@ const ServiceCardItem = memo(function ServiceCardItem({
   onUpdatePrice,
   onUpdateTime,
 }) {
-    const isVIP = item.type === "VIP";
+  const isVIP = item.type === "VIP";
 
-    return (
-      <View
-        style={[
-          styles.salonOuterContainerDeckCard,
-          {
-            backgroundColor: darkTheme.colors.card,
-            borderColor: darkTheme.colors.border,
-          },
-        ]}
-      >
-        <View style={styles.salonParentHeaderContainerRow}>
-          <View style={styles.salonHeaderLeftBlockGroup}>
-            <View
-              style={[
-                styles.brandLogoCircleContainer,
-                { borderColor: "rgba(255,255,255,0.04)" },
-              ]}
-            >
-              {item.iconUri ? (
-                <Image
-                  source={{ uri: item.iconUri }}
-                  style={styles.cardHeaderEmbeddedAvatar}
+  return (
+    <View
+      style={[
+        styles.salonOuterContainerDeckCard,
+        {
+          backgroundColor: darkTheme.colors.card,
+          borderColor: darkTheme.colors.border,
+        },
+      ]}
+    >
+      <View style={styles.salonParentHeaderContainerRow}>
+        <View style={styles.salonHeaderLeftBlockGroup}>
+          <View
+            style={[
+              styles.brandLogoCircleContainer,
+              { borderColor: "rgba(255,255,255,0.04)" },
+            ]}
+          >
+            {item.iconUri ? (
+              <Image
+                source={{ uri: item.iconUri }}
+                style={styles.cardHeaderEmbeddedAvatar}
+              />
+            ) : (
+              <View
+                style={[
+                  styles.cardHeaderEmbeddedAvatar,
+                  {
+                    justifyContent: "center",
+                    alignItems: "center",
+                    backgroundColor: "#2C2C2E",
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="cut-outline"
+                  size={scale(15)}
+                  color={darkTheme.colors.textMuted}
                 />
-              ) : (
-                <View
-                  style={[
-                    styles.cardHeaderEmbeddedAvatar,
-                    {
-                      justifyContent: "center",
-                      alignItems: "center",
-                      backgroundColor: "#2C2C2E",
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="cut-outline"
-                    size={scale(15)}
-                    color={darkTheme.colors.textMuted}
-                  />
+              </View>
+            )}
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={styles.cardHeaderTitleBadgeRow}>
+              <Text style={styles.salonNameHeadingTextContentNode}>
+                {item.name}
+              </Text>
+              {isVIP && (
+                <View style={styles.vipPillBadgeContainer}>
+                  <View style={styles.vipPulseDotIndicator} />
+                  <Text style={styles.vipBadgeLabelText}>VIP</Text>
                 </View>
               )}
             </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.cardHeaderTitleBadgeRow}>
-                <Text style={styles.salonNameHeadingTextContentNode}>
-                  {item.name}
-                </Text>
-                {isVIP && (
-                  <View style={styles.vipPillBadgeContainer}>
-                    <View style={styles.vipPulseDotIndicator} />
-                    <Text style={styles.vipBadgeLabelText}>VIP</Text>
-                  </View>
-                )}
-              </View>
-              {Boolean(item.description) && (
-                <Text style={styles.salonSubTagTextLabelDescription}>
-                  {item.description}
-                </Text>
-              )}
-              <Text style={styles.innerRowTypeLabelText}>
-                {item.category} • {item.type}
+            {Boolean(item.description) && (
+              <Text style={styles.salonSubTagTextLabelDescription}>
+                {item.description}
               </Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.cardActionsHeaderTrackRow}>
-          <TouchableOpacity
-            style={[
-              styles.innerRowActionTriggerCTAButtonBox,
-              {
-                backgroundColor: item.isAdded
-                  ? "rgba(255, 59, 48, 0.1)"
-                  : "rgba(52, 199, 89, 0.1)",
-              },
-            ]}
-            activeOpacity={0.75}
-            onPress={() => onToggleAction(item.id)}
-          >
-            <Text
-              style={[
-                styles.innerRowActionButtonTextLabel,
-                { color: item.isAdded ? "#FF3B30" : "#34C759" },
-              ]}
-            >
-              {item.isAdded ? "Delete" : "Add"}
+            )}
+            <Text style={styles.innerRowTypeLabelText}>
+              {item.category} • {item.type}
             </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.innerSubscriptionRowItem}>
-          <View style={styles.innerItemLabelsStackColumn}>
-            <Text style={styles.innerItemNameHeadingTextText}>Price</Text>
-            <View style={styles.inlineInputFieldWrapper}>
-              <Text style={styles.currencyPrefixIndicatorLabel}>₹</Text>
-              <TextInput
-                style={styles.inlineEditableTextInputInstance}
-                value={item.price}
-                onChangeText={(text) => onUpdatePrice(item.id, text)}
-                keyboardType="numeric"
-                selectionColor={darkTheme.colors.accent}
-              />
-            </View>
-          </View>
-
-          <View
-            style={[
-              styles.innerItemLabelsStackColumn,
-              { alignItems: "flex-end" },
-            ]}
-          >
-            <Text
-              style={[
-                styles.innerItemNameHeadingTextText,
-                { marginRight: scale(4) },
-              ]}
-            >
-              Estimated Time (mins)
-            </Text>
-            <View style={styles.inlineInputFieldWrapper}>
-              <TextInput
-                style={[
-                  styles.inlineEditableTextInputInstance,
-                  { textAlign: "right", paddingRight: scale(4) },
-                ]}
-                value={item.time}
-                onChangeText={(text) => onUpdateTime(item.id, text)}
-                keyboardType="numeric"
-                selectionColor={darkTheme.colors.accent}
-              />
-            </View>
           </View>
         </View>
       </View>
-    );
-  },
+
+      <View style={styles.cardActionsHeaderTrackRow}>
+        <TouchableOpacity
+          style={[
+            styles.innerRowActionTriggerCTAButtonBox,
+            {
+              backgroundColor: item.isAdded
+                ? "rgba(255, 59, 48, 0.1)"
+                : "rgba(52, 199, 89, 0.1)",
+            },
+          ]}
+          activeOpacity={0.75}
+          onPress={() => onToggleAction(item.id)}
+        >
+          <Text
+            style={[
+              styles.innerRowActionButtonTextLabel,
+              { color: item.isAdded ? "#FF3B30" : "#34C759" },
+            ]}
+          >
+            {item.isAdded ? "Delete" : "Add"}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.innerSubscriptionRowItem}>
+        <View style={styles.innerItemLabelsStackColumn}>
+          <Text style={styles.innerItemNameHeadingTextText}>Price</Text>
+          <View style={styles.inlineInputFieldWrapper}>
+            <Text style={styles.currencyPrefixIndicatorLabel}>₹</Text>
+            <TextInput
+              style={styles.inlineEditableTextInputInstance}
+              value={item.price}
+              onChangeText={(text) => onUpdatePrice(item.id, text)}
+              keyboardType="numeric"
+              selectionColor={darkTheme.colors.accent}
+            />
+          </View>
+        </View>
+
+        <View
+          style={[
+            styles.innerItemLabelsStackColumn,
+            { alignItems: "flex-end" },
+          ]}
+        >
+          <Text
+            style={[
+              styles.innerItemNameHeadingTextText,
+              { marginRight: scale(4) },
+            ]}
+          >
+            Estimated Time (mins)
+          </Text>
+          <View style={styles.inlineInputFieldWrapper}>
+            <TextInput
+              style={[
+                styles.inlineEditableTextInputInstance,
+                { textAlign: "right", paddingRight: scale(4) },
+              ]}
+              value={item.time}
+              onChangeText={(text) => onUpdateTime(item.id, text)}
+              keyboardType="numeric"
+              selectionColor={darkTheme.colors.accent}
+            />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+},
 );
 
 const EditServices = () => {
@@ -177,6 +177,7 @@ const EditServices = () => {
 
   const salonId = authenticatedUser?.salonId;
   const barberId = authenticatedUser?.barberId;
+  const isApproved = Boolean(authenticatedUser?.isApproved);
 
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -199,8 +200,8 @@ const EditServices = () => {
           barberId
             ? api.get(`/barber/getBarberServicesByBarberId?barberId=${barberId}`)
             : Promise.resolve({
-                data: { response: authenticatedUser?.barberServices || [] },
-              }),
+              data: { response: authenticatedUser?.barberServices || [] },
+            }),
         ]);
 
         let allSalonServices = [];
@@ -246,9 +247,9 @@ const EditServices = () => {
             ),
             time: String(
               matchedBarberService?.barberServiceEWT ??
-                matchedBarberService?.serviceEWT ??
-                s.serviceEWT ??
-                0,
+              matchedBarberService?.serviceEWT ??
+              s.serviceEWT ??
+              0,
             ),
             isAdded,
             iconUri: s.serviceIcon?.url || "",
@@ -293,7 +294,7 @@ const EditServices = () => {
   };
 
   const handleSaveServices = async () => {
-    if (saving || !authenticatedUser) return;
+    if (saving || !authenticatedUser || !isApproved || !barberId) return;
 
     const barberServicesPayload = services
       .filter((s) => s.isAdded)
@@ -347,6 +348,32 @@ const EditServices = () => {
       setSaving(false);
     }
   };
+
+  if (!isApproved || !salonId || !barberId) {
+    return (
+      <SafeAreaView
+        edges={["top", "right", "left"]}
+        style={[styles.container, { backgroundColor: darkTheme.colors.background }]}
+      >
+        <View style={styles.pendingContainer}>
+          <Ionicons name="time-outline" size={scale(30)} color={darkTheme.colors.accent} />
+          <Text style={[darkTheme.typography.cardTitle, styles.pendingTitle]}>
+            Waiting for Approval
+          </Text>
+          <Text style={[darkTheme.typography.bodyMuted, styles.pendingText]}>
+            Admin approval is required before you can select salon services.
+          </Text>
+          <TouchableOpacity
+            style={styles.pendingBackButton}
+            onPress={() => router.back()}
+            activeOpacity={0.8}
+          >
+            <Text style={[darkTheme.typography.btnText, { color: "#000000" }]}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView
@@ -621,6 +648,32 @@ const styles = StyleSheet.create({
     color: darkTheme.colors.accent,
     fontSize: scale(12),
     fontWeight: "700",
+  },
+  pendingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: scale(16),
+    paddingBottom: verticalScale(20),
+  },
+  pendingTitle: {
+    color: "#FFFFFF",
+    fontSize: scale(18),
+    fontWeight: "700",
+    marginTop: verticalScale(12),
+  },
+  pendingText: {
+    color: "rgba(255,255,255,0.7)",
+    fontSize: scale(14),
+    textAlign: "center",
+    marginTop: verticalScale(8),
+  },
+  pendingBackButton: {
+    marginTop: verticalScale(16),
+    paddingVertical: verticalScale(10),
+    paddingHorizontal: scale(16),
+    borderRadius: scale(8),
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
   },
 });
 

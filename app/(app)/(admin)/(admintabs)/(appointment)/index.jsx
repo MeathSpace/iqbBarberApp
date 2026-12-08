@@ -66,13 +66,12 @@ const AppointmentsDashboard = () => {
   // --- CALENDAR GENERATION PIECE ---
   const generateDatesForMonth = useCallback((monthMoment, maxDays) => {
     const today = moment().startOf("day");
-    const tomorrow = today.clone().add(1, "day");
     const maxAllowedDate = today.clone().add(maxDays, "days").startOf("day");
 
     let temporaryTimelineArray = [];
 
     const loopStart = monthMoment.isSame(today, "month")
-      ? tomorrow
+      ? today
       : monthMoment.clone().startOf("month");
 
     for (

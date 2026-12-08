@@ -852,6 +852,13 @@ const EditProfileScreen = () => {
                       setCountryCca2(newCca2);
                   }}
                   withDarkTheme={true}
+                  renderDropdownImage={
+                    <Ionicons
+                      name="chevron-down"
+                      size={scale(13)}
+                      color={darkTheme.colors.textMain}
+                    />
+                  }
                   containerStyle={[
                     styles.phoneContainer,
                     {
@@ -1095,21 +1102,30 @@ const EditProfileScreen = () => {
         animationType="slide"
         onRequestClose={() => setPasswordModalVisible(false)}
       >
-        <TouchableWithoutFeedback
-          onPress={() => setPasswordModalVisible(false)}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <View style={styles.modalBottomOverlayScrim}>
-            <TouchableWithoutFeedback>
-              <View
-                style={[
-                  styles.bottomSheetPanelContentBox,
-                  {
-                    backgroundColor: "#0A0A0C",
-                    borderColor: darkTheme.colors.border,
-                  },
-                ]}
-              >
-                <View style={styles.bottomSheetHeaderIndicatorNotch} />
+          <TouchableWithoutFeedback
+            onPress={() => setPasswordModalVisible(false)}
+          >
+            <View style={styles.modalBottomOverlayScrim}>
+              <TouchableWithoutFeedback>
+                <View
+                  style={[
+                    styles.bottomSheetPanelContentBox,
+                    {
+                      backgroundColor: "#0A0A0C",
+                      borderColor: darkTheme.colors.border,
+                      maxHeight: "88%",
+                    },
+                  ]}
+                >
+                  <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    <View style={styles.bottomSheetHeaderIndicatorNotch} />
                 <Text
                   style={[
                     styles.modalLayoutHeadlineText,
@@ -1322,10 +1338,12 @@ const EditProfileScreen = () => {
                     </Text>
                   )}
                 </TouchableOpacity>
-              </View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
+                  </ScrollView>
+                </View>
+              </TouchableWithoutFeedback>
+            </View>
+          </TouchableWithoutFeedback>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* B. OTP Verification Sheet with Integrated Cooldown */}

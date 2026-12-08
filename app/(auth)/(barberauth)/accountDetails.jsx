@@ -1,36 +1,39 @@
-import React, { useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import PhoneInput from "@linhnguyen96114/react-native-phone-input";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { LinearGradient } from "expo-linear-gradient";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   TouchableWithoutFeedback,
-  View,
+  View
 } from "react-native";
-import PhoneInput from "@linhnguyen96114/react-native-phone-input";
-import DateTimePicker from "@react-native-community/datetimepicker";
-import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { scale, verticalScale } from "react-native-size-matters";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { scale, verticalScale } from "react-native-size-matters";
 import { Toast } from "toastify-react-native";
 
-import { CalendarIcon, LeftArrowIcon } from "../../../constants/icons";
-import i18n from "../../src/localization/i18n";
 import { darkTheme } from "../../../constants/appTheme";
+import { CalendarIcon, LeftArrowIcon } from "../../../constants/icons";
 import { useBarberAuth } from "../../../context/barber/AuthContext";
 import api from "../../../utils/api";
+import i18n from "../../src/localization/i18n";
 
 const AccountDetails = () => {
   const baseContent = i18n.t("auth.barberauth.accountDetails");
   const router = useRouter();
   const { email: paramEmail } = useLocalSearchParams();
-  const { authenticatedUser } = useBarberAuth();
+  const { authenticatedUser } = useBarberAuth() || {};
 
   const [name, setName] = useState("");
   const [gender, setGender] = useState("");
@@ -38,37 +41,56 @@ const AccountDetails = () => {
   const [calenderModal, setCalenderModal] = useState(false);
   const [date, setDate] = useState(new Date());
   const [value, setValue] = useState("");
+  const [countryCode, setCountryCode] = useState("44");
   const [loading, setLoading] = useState(false);
 
   const targetEmail = paramEmail || authenticatedUser?.email || "";
 
   const handleAccountDetail = async () => {
+    if (!name.trim()) {
+      Toast.error("Please enter your name");
+      return;
+    }
+
+    const digits = String(value || "").replace(/\D/g, "");
+    if (digits.length < 7) {
+      Toast.error("Please enter a valid mobile number");
+      return;
+    }
+
+    if (!gender) {
+      Toast.error("Please select your gender");
+      return;
+    }
+
     try {
       setLoading(true);
       const formattedDob = selectedDate
         ? selectedDate.split("/").reverse().join("-")
         : "";
-      await api.put("/barber/updateBarberInfo", {
+      const payload = {
+        salonId: authenticatedUser?.salonId || 0,
         email: targetEmail,
         name: name.trim(),
+        nickName: "",
+        countryCode: Number(countryCode),
+        mobileNumber: Number(digits),
         dateOfBirth: formattedDob,
-        mobileNumber: value ? Number(String(value).replace(/\D/g, "")) : "",
         gender,
-      });
+        barberServices: authenticatedUser?.barberServices || [],
+      };
 
-      if (targetEmail) {
-        try {
-          await api.post("/barber/sendVerificationCodeForBarberEmail", {
-            email: targetEmail,
-          });
-        } catch (err) {
-          console.log("OTP send warning:", err);
-        }
-      }
+      const accessToken = await SecureStore.getItemAsync("barberRefreshToken");
+      const { data } = await api.put(
+        "/barber/updateBarberAccountDetails",
+        payload,
+        accessToken
+          ? { headers: { Authorization: `Bearer ${accessToken}` } }
+          : undefined,
+      );
 
-      Toast.success("Account details updated");
-      router.push({
-        pathname: "/signupotp",
+      router.replace({
+        pathname: "/(barberauth)/chooseSalon",
         params: { email: targetEmail },
       });
     } catch (error) {
@@ -106,7 +128,7 @@ const AccountDetails = () => {
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <SafeAreaView style={[styles.container, { backgroundColor: darkTheme.colors.background }]}>
-        
+
         {/* Back navigation header layout anchor */}
         <View style={styles.backRow}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: scale(10) }}>
@@ -124,25 +146,33 @@ const AccountDetails = () => {
             </TouchableOpacity>
             <Text style={[darkTheme.typography.bodyMuted]}>Back to home</Text>
           </View>
-          
+
           <TouchableOpacity
-            onPress={() => router.push("/signin")}
+            onPress={() =>
+              router.replace({
+                pathname: "/(barberauth)/chooseSalon",
+                params: { email: targetEmail },
+              })
+            }
             style={[
               styles.skipBtn,
-              { 
+              {
                 backgroundColor: darkTheme.colors.card,
                 borderRadius: darkTheme.layout.borderRadiusSmall,
               },
             ]}
             activeOpacity={0.8}
           >
-            <Text style={[darkTheme.typography.bodyMuted, { color: darkTheme.colors.accent }]}>
-              Skip
-            </Text>
+            <Text style={[darkTheme.typography.bodyMuted, { color: darkTheme.colors.accent }]}>Skip</Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.wrapper}>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.wrapper}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={{ gap: verticalScale(6) }}>
             <Text style={[darkTheme.typography.headerTitle, styles.title]}>
               {baseContent.header}
@@ -185,8 +215,18 @@ const AccountDetails = () => {
               defaultValue={value}
               defaultCode="GB"
               onChangeText={setValue}
-              disableArrowIcon
+              onChangeCountry={(country) => {
+                const newCode = country?.callingCode?.[0];
+                if (newCode) setCountryCode(newCode);
+              }}
               withDarkTheme={true}
+              renderDropdownImage={
+                <Ionicons
+                  name="chevron-down"
+                  size={scale(13)}
+                  color={darkTheme.colors.textMain}
+                />
+              }
               containerStyle={[
                 styles.phoneContainer,
                 {
@@ -200,13 +240,8 @@ const AccountDetails = () => {
                 backgroundColor: "transparent",
                 paddingVertical: 0,
               }}
-              textInputStyle={[
-                darkTheme.typography.bodyMain,
-                { height: "100%" }
-              ]}
-              codeTextStyle={{
-                color: darkTheme.colors.textMain,
-              }}
+              textInputStyle={[darkTheme.typography.bodyMain, { height: "100%" }]}
+              codeTextStyle={{ color: darkTheme.colors.textMain }}
             />
           </View>
 
@@ -227,16 +262,41 @@ const AccountDetails = () => {
                     style={[
                       styles.genderBox,
                       {
-                        borderColor: isSelected ? darkTheme.colors.accent : darkTheme.colors.border,
-                        backgroundColor: darkTheme.colors.card,
+                        borderColor: isSelected
+                          ? darkTheme.colors.accent
+                          : darkTheme.colors.border,
+                        backgroundColor: isSelected
+                          ? "rgba(255, 149, 0, 0.08)"
+                          : darkTheme.colors.card,
                         borderRadius: darkTheme.layout.borderRadiusMedium,
                       },
                     ]}
                   >
-                    <Text style={{ fontSize: scale(16) }}>
-                      {item === "Male" ? "👨" : item === "Female" ? "👩" : "⚧"}
-                    </Text>
-                    <Text style={isSelected ? [darkTheme.typography.bodyMain, { color: darkTheme.colors.accent, fontWeight: "600" }] : [darkTheme.typography.bodyMuted]}>
+                    <Ionicons
+                      name={
+                        item === "Male"
+                          ? "male"
+                          : item === "Female"
+                            ? "female"
+                            : "transgender"
+                      }
+                      size={scale(18)}
+                      color={
+                        isSelected
+                          ? darkTheme.colors.accent
+                          : darkTheme.colors.textMuted
+                      }
+                    />
+                    <Text
+                      style={
+                        isSelected
+                          ? [
+                            darkTheme.typography.bodyMain,
+                            { color: darkTheme.colors.accent, fontWeight: "600" },
+                          ]
+                          : darkTheme.typography.bodyMuted
+                      }
+                    >
                       {item}
                     </Text>
                   </TouchableOpacity>
@@ -268,7 +328,11 @@ const AccountDetails = () => {
               <Text
                 style={[
                   darkTheme.typography.bodyMain,
-                  { color: selectedDate ? darkTheme.colors.textMain : darkTheme.colors.textMuted },
+                  {
+                    color: selectedDate
+                      ? darkTheme.colors.textMain
+                      : darkTheme.colors.textMuted,
+                  },
                 ]}
               >
                 {selectedDate || baseContent.dateOfBirth.placeholder}
@@ -307,7 +371,7 @@ const AccountDetails = () => {
               )}
             </LinearGradient>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
 
         {/* Calendar Picker Framework Overlay (iOS) */}
         {Platform.OS === "ios" && (
@@ -324,6 +388,7 @@ const AccountDetails = () => {
                   onChange={onChange}
                   themeVariant="dark"
                   accentColor={darkTheme.colors.accent}
+                  maximumDate={new Date()}
                 />
 
                 <TouchableOpacity onPress={onDoneIOS} activeOpacity={0.8}>
@@ -369,11 +434,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   wrapper: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
     paddingHorizontal: darkTheme.layout.paddingHorizontal,
-    gap: verticalScale(18),
-    marginTop: verticalScale(40),
+    paddingTop: verticalScale(76),
+    paddingBottom: verticalScale(24),
+    gap: verticalScale(14),
   },
   title: {
     textAlign: "center",
@@ -445,5 +511,8 @@ const styles = StyleSheet.create({
     paddingVertical: verticalScale(6),
     alignItems: "center",
     justifyContent: "center",
+  },
+  scrollView: {
+    flex: 1,
   },
 });

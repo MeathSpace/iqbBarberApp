@@ -27,7 +27,7 @@ const SignupOtp = () => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const { email: paramEmail } = useLocalSearchParams();
-  const { authenticatedUser } = useBarberAuth();
+  const { authenticatedUser } = useBarberAuth() || {};
   const router = useRouter();
 
   const targetEmail = paramEmail || authenticatedUser?.email || "";
